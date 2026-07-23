@@ -19,6 +19,13 @@ interface DemoState {
   recent: string[];
   viewings: { id: string; propertyId: string; date: string; status: string }[];
   listingStatuses: Record<string, string>;
+  localListings: {
+    id: string;
+    title: string;
+    city: string;
+    price: number;
+    status: string;
+  }[];
   notifications: boolean;
 }
 
@@ -28,6 +35,7 @@ const initialState: DemoState = {
   recent: [],
   viewings: [],
   listingStatuses: {},
+  localListings: [],
   notifications: true,
 };
 
@@ -38,6 +46,7 @@ interface DemoContextValue extends DemoState {
   addRecent: (id: string) => void;
   addViewing: (propertyId: string, date: string) => void;
   setListingStatus: (id: string, status: string) => void;
+  addListing: (listing: Omit<DemoState["localListings"][number], "id">) => void;
   setNotifications: (value: boolean) => void;
   resetDemo: () => void;
 }
@@ -135,6 +144,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     toast.success(`Listing marked ${status.toLowerCase()}`);
   }, []);
 
+  const addListing = useCallback(
+    (listing: Omit<DemoState["localListings"][number], "id">) => {
+      setState((current) => ({
+        ...current,
+        localListings: [
+          ...current.localListings,
+          { ...listing, id: `local-${Date.now()}` },
+        ],
+      }));
+      toast.success("Demo listing created");
+    },
+    [],
+  );
+
   const setNotifications = useCallback((value: boolean) => {
     setState((current) => ({ ...current, notifications: value }));
   }, []);
@@ -154,6 +177,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       addRecent,
       addViewing,
       setListingStatus,
+      addListing,
       setNotifications,
       resetDemo,
     }),
@@ -165,6 +189,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       addRecent,
       addViewing,
       setListingStatus,
+      addListing,
       setNotifications,
       resetDemo,
     ],
