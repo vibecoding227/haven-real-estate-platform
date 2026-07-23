@@ -58,17 +58,16 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const hydrationTask = window.setTimeout(() => {
-      try {
-        const stored = window.localStorage.getItem(STORAGE_KEY);
-        if (stored) setState({ ...initialState, ...JSON.parse(stored) });
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
-      } finally {
-        setHydrated(true);
-      }
-    }, 0);
-    return () => window.clearTimeout(hydrationTask);
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      // External browser state is intentionally loaded once after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (stored) setState({ ...initialState, ...JSON.parse(stored) });
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setHydrated(true);
+    }
   }, []);
 
   useEffect(() => {

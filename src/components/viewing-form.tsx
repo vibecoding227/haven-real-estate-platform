@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useDemo } from "@/components/demo-provider";
@@ -25,7 +24,14 @@ const viewingSchema = z.object({
   }),
 });
 
-type ViewingValues = z.infer<typeof viewingSchema>;
+interface ViewingValues {
+  name: string;
+  email: string;
+  phone: string;
+  date: string;
+  message?: string;
+  consent: boolean;
+}
 
 export function ViewingForm({
   propertyId,
@@ -40,10 +46,19 @@ export function ViewingForm({
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
-  } = useForm<ViewingValues>({ resolver: zodResolver(viewingSchema) });
+  } = useForm<ViewingValues>();
 
   async function onSubmit(values: ViewingValues) {
+    const result = viewingSchema.safeParse(values);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const field = issue.path[0] as keyof ViewingValues;
+        setError(field, { type: "validation", message: issue.message });
+      }
+      return;
+    }
     setPending(true);
     await new Promise((resolve) => window.setTimeout(resolve, 650));
     addViewing(propertyId, values.date);

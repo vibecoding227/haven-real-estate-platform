@@ -23,14 +23,14 @@ export default function AgentLayout({
     <div className="bg-secondary/35 min-h-[75vh] py-8">
       <div className="container-haven">
         <DemoBanner area="Agent dashboard" />
-        <div className="mt-7 grid gap-7 lg:grid-cols-[14rem_minmax(0,1fr)]">
-          <aside className="bg-foreground text-background h-fit rounded-lg p-5">
+        <div className="mt-7 grid min-w-0 gap-7 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <aside className="bg-foreground text-background h-fit max-w-full min-w-0 rounded-lg p-5">
             <p className="font-heading text-2xl">Haven / Agent</p>
             <p className="text-background/55 mt-1 text-xs">
               Elise Weber · Demo profile
             </p>
             <nav
-              className="mt-7 flex gap-2 overflow-x-auto lg:grid"
+              className="mt-7 flex max-w-full gap-2 overflow-x-auto lg:grid"
               aria-label="Agent dashboard"
             >
               {navigation.map(([href, label]) => (

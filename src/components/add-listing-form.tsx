@@ -86,7 +86,7 @@ export function AddListingForm() {
           <Input
             id="listing-price"
             type="number"
-              {...register("price", { valueAsNumber: true })}
+            {...register("price", { valueAsNumber: true })}
             className="mt-2"
             aria-invalid={!!errors.price}
           />
@@ -120,7 +120,7 @@ export function AddListingForm() {
           <Input
             id="listing-bedrooms"
             type="number"
-              {...register("bedrooms", { valueAsNumber: true })}
+            {...register("bedrooms", { valueAsNumber: true })}
             className="mt-2"
           />
         </div>
