@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "Haven",
   description:
     "A refined platform for discovering exceptional fictional homes across Europe.",
-  url: "https://haven-portfolio.vercel.app",
+  url: "https://haven-real-estate-platform.vercel.app",
 };
 
 export const publicNavigation = [

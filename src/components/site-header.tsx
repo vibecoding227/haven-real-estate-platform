@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Heart, Menu, Scale, UserRound } from "lucide-react";
+import { useCustomer } from "@/components/customer-provider";
 import { useDemo } from "@/components/demo-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,8 @@ import {
 import { publicNavigation } from "@/lib/site";
 
 export function SiteHeader() {
-  const { saved, compared, hydrated } = useDemo();
+  const { saved, hydrated } = useCustomer();
+  const { compared } = useDemo();
 
   return (
     <header className="border-border/80 bg-background/95 sticky top-0 z-50 border-b backdrop-blur">

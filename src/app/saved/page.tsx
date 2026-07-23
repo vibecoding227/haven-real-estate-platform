@@ -12,7 +12,7 @@ export default function SavedPage() {
       <p className="eyebrow">Your shortlist</p>
       <h1 className="mt-3 text-5xl">Saved homes</h1>
       <p className="text-muted-foreground mt-4 max-w-2xl">
-        Saved locally in this browser for portfolio demonstration purposes.
+        Your private shortlist, synchronized securely with your Haven account.
       </p>
       <div className="mt-12">
         <SavedProperties />

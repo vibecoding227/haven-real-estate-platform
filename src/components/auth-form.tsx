@@ -1,135 +1,158 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { CheckCircle2 } from "lucide-react";
+import { registerAction, signInAction } from "@/app/auth-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { initialActionState, type ActionState } from "@/lib/auth-validation";
 
-const schema = z
-  .object({
-    name: z.string().optional(),
-    email: z.email("Enter a valid email address."),
-    password: z.string().min(8, "Use at least 8 characters."),
-    confirmPassword: z.string().optional(),
-  })
-  .refine(
-    (values) =>
-      !values.confirmPassword || values.password === values.confirmPassword,
-    { path: ["confirmPassword"], message: "Passwords do not match." },
+function SubmitButton({ registerMode }: { registerMode: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" size="lg" disabled={pending}>
+      {pending
+        ? registerMode
+          ? "Creating account…"
+          : "Signing in…"
+        : registerMode
+          ? "Create account"
+          : "Sign in"}
+    </Button>
+  );
+}
+
+function FieldError({ state, field }: { state: ActionState; field: string }) {
+  const message = state.fieldErrors?.[field]?.[0];
+  if (!message) return null;
+  return (
+    <p id={`${field}-error`} className="text-destructive mt-1 text-sm">
+      {message}
+    </p>
+  );
+}
+
+export function AuthForm({
+  mode,
+  next = "/account",
+}: {
+  mode: "sign-in" | "register";
+  next?: string;
+}) {
+  const registerMode = mode === "register";
+  const [state, formAction] = useActionState(
+    registerMode ? registerAction : signInAction,
+    initialActionState,
   );
 
-type AuthValues = z.infer<typeof schema>;
-
-export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
-  const registerMode = mode === "register";
-  const [pending, setPending] = useState(false);
-  const [complete, setComplete] = useState(false);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<AuthValues>({ resolver: zodResolver(schema) });
-
-  async function onSubmit() {
-    setPending(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    setPending(false);
-    setComplete(true);
-  }
-
-  if (complete)
+  if (state.status === "success")
     return (
-      <div className="text-center" role="status">
+      <div className="text-center" role="status" aria-live="polite">
         <CheckCircle2 className="text-primary mx-auto size-11" />
-        <h2 className="mt-5 text-3xl">
-          {registerMode ? "Demo profile prepared." : "Welcome back to Haven."}
-        </h2>
-        <p className="text-muted-foreground mt-3 leading-7">
-          No account was created and no credentials were transmitted.
-        </p>
-        <Button className="mt-7" asChild>
-          <Link href="/account">Open customer demo</Link>
+        <h2 className="mt-5 text-3xl">Confirm your email address.</h2>
+        <p className="text-muted-foreground mt-3 leading-7">{state.message}</p>
+        <Button className="mt-7" variant="outline" asChild>
+          <Link href="/sign-in">Return to sign in</Link>
         </Button>
       </div>
     );
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5" noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
+      <input type="hidden" name="next" value={next} />
       {registerMode && (
         <div>
-          <Label htmlFor="auth-name">Full name</Label>
+          <Label htmlFor="name">Full name</Label>
           <Input
-            id="auth-name"
-            {...register("name", { required: registerMode })}
+            id="name"
+            name="name"
             className="mt-2"
             autoComplete="name"
+            required
+            aria-invalid={!!state.fieldErrors?.name}
+            aria-describedby={
+              state.fieldErrors?.name ? "name-error" : undefined
+            }
           />
+          <FieldError state={state} field="name" />
         </div>
       )}
       <div>
-        <Label htmlFor="auth-email">Email</Label>
+        <Label htmlFor="email">Email</Label>
         <Input
-          id="auth-email"
+          id="email"
+          name="email"
           type="email"
-          {...register("email")}
           className="mt-2"
           autoComplete="email"
-          aria-invalid={!!errors.email}
+          required
+          aria-invalid={!!state.fieldErrors?.email}
+          aria-describedby={
+            state.fieldErrors?.email ? "email-error" : undefined
+          }
         />
-        {errors.email && (
-          <p className="text-destructive mt-1 text-sm">
-            {errors.email.message}
-          </p>
-        )}
+        <FieldError state={state} field="email" />
       </div>
       <div>
-        <Label htmlFor="auth-password">Password</Label>
+        <Label htmlFor="password">Password</Label>
         <Input
-          id="auth-password"
+          id="password"
+          name="password"
           type="password"
-          {...register("password")}
           className="mt-2"
           autoComplete={registerMode ? "new-password" : "current-password"}
-          aria-invalid={!!errors.password}
+          minLength={8}
+          required
+          aria-invalid={!!state.fieldErrors?.password}
+          aria-describedby={
+            state.fieldErrors?.password ? "password-error" : undefined
+          }
         />
-        {errors.password && (
-          <p className="text-destructive mt-1 text-sm">
-            {errors.password.message}
-          </p>
-        )}
+        <FieldError state={state} field="password" />
       </div>
       {registerMode && (
         <div>
-          <Label htmlFor="auth-confirm-password">Confirm password</Label>
+          <Label htmlFor="confirmPassword">Confirm password</Label>
           <Input
-            id="auth-confirm-password"
+            id="confirmPassword"
+            name="confirmPassword"
             type="password"
-            {...register("confirmPassword")}
             className="mt-2"
             autoComplete="new-password"
-            aria-invalid={!!errors.confirmPassword}
+            minLength={8}
+            required
+            aria-invalid={!!state.fieldErrors?.confirmPassword}
+            aria-describedby={
+              state.fieldErrors?.confirmPassword
+                ? "confirmPassword-error"
+                : undefined
+            }
           />
-          {errors.confirmPassword && (
-            <p className="text-destructive mt-1 text-sm">
-              {errors.confirmPassword.message}
-            </p>
-          )}
+          <FieldError state={state} field="confirmPassword" />
         </div>
       )}
-      <Button size="lg" disabled={pending}>
-        {pending
-          ? "Checking demo details…"
-          : registerMode
-            ? "Create demo account"
-            : "Sign in to demo"}
-      </Button>
+      {state.status === "error" && (
+        <p
+          className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-3 text-sm"
+          role="alert"
+        >
+          {state.message}
+        </p>
+      )}
+      <SubmitButton registerMode={registerMode} />
+      {!registerMode && (
+        <Link
+          href="/forgot-password"
+          className="text-center text-sm underline underline-offset-4"
+        >
+          Forgot your password?
+        </Link>
+      )}
       <p className="text-muted-foreground text-center text-sm">
-        {registerMode ? "Already explored Haven?" : "New to Haven?"}{" "}
+        {registerMode ? "Already have a Haven account?" : "New to Haven?"}{" "}
         <Link
           href={registerMode ? "/sign-in" : "/register"}
           className="text-foreground underline underline-offset-4"

@@ -1,39 +1,83 @@
 "use client";
 
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Bell, CalendarDays, Clock3, Heart, RotateCcw } from "lucide-react";
+import {
+  updateNotificationsAction,
+  updateProfileAction,
+} from "@/app/account/actions";
 import { useDemo } from "@/components/demo-provider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { properties } from "@/data/fixtures";
+import { initialActionState, type ActionState } from "@/lib/auth-validation";
+import type { Profile } from "@/lib/supabase/database.types";
 
-export function AccountOverview() {
-  const {
-    saved,
-    recent,
-    viewings,
-    notifications,
-    setNotifications,
-    resetDemo,
-    hydrated,
-  } = useDemo();
+function FormStatus({ state }: { state: ActionState }) {
+  if (state.status === "idle") return null;
+  return (
+    <p
+      className={
+        state.status === "error"
+          ? "text-destructive text-sm"
+          : "text-primary text-sm"
+      }
+      role={state.status === "error" ? "alert" : "status"}
+      aria-live="polite"
+    >
+      {state.message}
+    </p>
+  );
+}
+
+function SaveButton({ children }: { children: React.ReactNode }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending ? "Saving…" : children}
+    </Button>
+  );
+}
+
+export function AccountOverview({
+  profile,
+  email,
+  savedCount,
+  viewingCount,
+}: {
+  profile: Profile;
+  email: string;
+  savedCount: number;
+  viewingCount: number;
+}) {
+  const { recent, resetDemo, hydrated } = useDemo();
+  const [profileState, profileAction] = useActionState(
+    updateProfileAction,
+    initialActionState,
+  );
+  const [notificationState, notificationAction] = useActionState(
+    updateNotificationsAction,
+    initialActionState,
+  );
   const recentHomes = properties.filter((property) =>
     recent.includes(property.id),
   );
-
-  if (!hydrated) return <div className="min-h-72" />;
 
   return (
     <div className="grid gap-6">
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          [Heart, saved.length, "Saved homes", "/account/saved"],
+          [Heart, savedCount, "Saved homes", "/account/saved"],
+          [CalendarDays, viewingCount, "Viewing requests", "/account/viewings"],
           [
-            CalendarDays,
-            viewings.length,
-            "Viewing requests",
-            "/account/viewings",
+            Clock3,
+            hydrated ? recent.length : 0,
+            "Recently viewed",
+            "/properties",
           ],
-          [Clock3, recent.length, "Recently viewed", "/properties"],
         ].map(([Icon, value, label, href]) => {
           const ItemIcon = Icon as typeof Heart;
           return (
@@ -54,44 +98,88 @@ export function AccountOverview() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="bg-card rounded-lg border p-6">
-          <h2 className="text-3xl">Profile overview</h2>
-          <dl className="mt-6 grid gap-4 text-sm">
+          <h2 className="text-3xl">Profile</h2>
+          <p className="text-muted-foreground mt-2 text-sm">
+            Keep the details used for viewing requests up to date.
+          </p>
+          <form action={profileAction} className="mt-6 grid gap-4" noValidate>
             <div>
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="mt-1 font-semibold">Alex Morgan</dd>
+              <Label htmlFor="profile-name">Full name</Label>
+              <Input
+                id="profile-name"
+                name="fullName"
+                defaultValue={profile.full_name}
+                className="mt-2"
+                required
+                aria-invalid={!!profileState.fieldErrors?.fullName}
+              />
+              {profileState.fieldErrors?.fullName?.[0] && (
+                <p className="text-destructive mt-1 text-sm">
+                  {profileState.fieldErrors.fullName[0]}
+                </p>
+              )}
             </div>
             <div>
-              <dt className="text-muted-foreground">Email</dt>
-              <dd className="mt-1 font-semibold">alex@example.test</dd>
+              <Label htmlFor="profile-email">Email</Label>
+              <Input
+                id="profile-email"
+                value={email}
+                className="mt-2"
+                disabled
+              />
             </div>
             <div>
-              <dt className="text-muted-foreground">Search preference</dt>
-              <dd className="mt-1 font-semibold">European city homes</dd>
+              <Label htmlFor="profile-phone">Phone</Label>
+              <Input
+                id="profile-phone"
+                name="phone"
+                defaultValue={profile.phone ?? ""}
+                className="mt-2"
+                autoComplete="tel"
+                aria-invalid={!!profileState.fieldErrors?.phone}
+              />
             </div>
-          </dl>
+            <div>
+              <Label htmlFor="profile-search">Search preference</Label>
+              <Input
+                id="profile-search"
+                name="searchPreference"
+                defaultValue={profile.search_preference ?? ""}
+                className="mt-2"
+                placeholder="European city homes"
+                aria-invalid={!!profileState.fieldErrors?.searchPreference}
+              />
+            </div>
+            <FormStatus state={profileState} />
+            <SaveButton>Save profile</SaveButton>
+          </form>
         </section>
+
         <section className="bg-card rounded-lg border p-6">
           <Bell className="text-primary size-5" />
           <h2 className="mt-5 text-3xl">Notifications</h2>
           <p className="text-muted-foreground mt-3 text-sm leading-6">
-            Receive browser-local demo updates about saved searches and
-            viewings.
+            Choose whether Haven should send property and shortlist updates.
           </p>
-          <label className="mt-6 flex items-center justify-between gap-4 border-t pt-5 text-sm font-medium">
-            Property alerts
-            <input
-              type="checkbox"
-              checked={notifications}
-              onChange={(event) => setNotifications(event.target.checked)}
-              className="accent-primary size-5"
-            />
-          </label>
+          <form action={notificationAction} className="mt-6 grid gap-5">
+            <label className="flex items-center justify-between gap-4 border-t pt-5 text-sm font-medium">
+              Property alerts
+              <input
+                type="checkbox"
+                name="propertyAlerts"
+                defaultChecked={profile.property_alerts}
+                className="accent-primary size-5"
+              />
+            </label>
+            <FormStatus state={notificationState} />
+            <SaveButton>Save preferences</SaveButton>
+          </form>
         </section>
       </div>
 
       <section className="bg-card rounded-lg border p-6">
         <h2 className="text-3xl">Recently viewed</h2>
-        {recentHomes.length ? (
+        {hydrated && recentHomes.length ? (
           <div className="mt-5 flex flex-wrap gap-2">
             {recentHomes.map((property) => (
               <Button key={property.id} variant="outline" asChild>
@@ -103,21 +191,21 @@ export function AccountOverview() {
           </div>
         ) : (
           <p className="text-muted-foreground mt-3">
-            Property pages you open will appear here.
+            Property pages you open in this browser will appear here.
           </p>
         )}
       </section>
 
       <section className="border-destructive/30 bg-destructive/5 rounded-lg border p-6">
         <h2 className="font-sans text-lg font-semibold">
-          Reset demonstration data
+          Reset local demonstration data
         </h2>
         <p className="text-muted-foreground mt-2 text-sm">
-          Clear saves, comparisons, viewing requests, listing edits and
-          preferences.
+          Clear comparison, recently viewed homes and agent-dashboard edits
+          stored in this browser. Account records remain safe.
         </p>
         <Button variant="destructive" className="mt-5" onClick={resetDemo}>
-          <RotateCcw /> Reset all demo data
+          <RotateCcw /> Reset local demo data
         </Button>
       </section>
     </div>

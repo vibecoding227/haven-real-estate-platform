@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { createViewingRequestAction } from "@/app/account/actions";
+import { useCustomer } from "@/components/customer-provider";
 import { useDemo } from "@/components/demo-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +23,7 @@ const viewingSchema = z.object({
     .max(500, "Keep your message under 500 characters.")
     .optional(),
   consent: z.literal(true, {
-    error: "Confirm that Haven may contact you for this demo request.",
+    error: "Confirm that Haven may contact you about this request.",
   }),
 });
 
@@ -42,7 +45,9 @@ export function ViewingForm({
 }) {
   const router = useRouter();
   const { addViewing } = useDemo();
+  const { configured, authenticated, hydrated } = useCustomer();
   const [pending, setPending] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
   const {
     register,
     handleSubmit,
@@ -51,19 +56,67 @@ export function ViewingForm({
   } = useForm<ViewingValues>();
 
   async function onSubmit(values: ViewingValues) {
-    const result = viewingSchema.safeParse(values);
-    if (!result.success) {
-      for (const issue of result.error.issues) {
+    const validation = viewingSchema.safeParse(values);
+    if (!validation.success) {
+      for (const issue of validation.error.issues) {
         const field = issue.path[0] as keyof ViewingValues;
         setError(field, { type: "validation", message: issue.message });
       }
       return;
     }
+
     setPending(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    addViewing(propertyId, values.date);
-    router.push(`/viewings/confirmation?property=${propertySlug}`);
+    setSubmissionError("");
+    const formData = new FormData();
+    formData.set("propertyId", propertyId);
+    formData.set("propertySlug", propertySlug);
+    formData.set("name", values.name);
+    formData.set("email", values.email);
+    formData.set("phone", values.phone);
+    formData.set("date", values.date);
+    formData.set("message", values.message ?? "");
+    formData.set("consent", String(values.consent));
+    const result = await createViewingRequestAction(formData);
+
+    if (result.status === "error") {
+      setPending(false);
+      setSubmissionError(result.message);
+      for (const [field, messages] of Object.entries(
+        result.fieldErrors ?? {},
+      )) {
+        const message = messages?.[0];
+        if (message)
+          setError(field as keyof ViewingValues, {
+            type: "server",
+            message,
+          });
+      }
+      return;
+    }
+
+    const demoMode = result.message === "local-demo";
+    if (demoMode) addViewing(propertyId, values.date);
+    router.push(
+      `/viewings/confirmation?property=${propertySlug}${demoMode ? "&mode=demo" : ""}`,
+    );
   }
+
+  if (hydrated && configured && !authenticated)
+    return (
+      <div className="bg-secondary/60 rounded-md border p-5 text-center">
+        <h3 className="font-sans text-lg font-semibold">
+          Sign in to request a viewing
+        </h3>
+        <p className="text-muted-foreground mt-2 text-sm leading-6">
+          Viewing requests are kept securely in your private Haven account.
+        </p>
+        <Button className="mt-5" asChild>
+          <Link href={`/sign-in?next=/properties/${propertySlug}`}>
+            Sign in to continue
+          </Link>
+        </Button>
+      </div>
+    );
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5" noValidate>
@@ -73,6 +126,7 @@ export function ViewingForm({
           id="viewing-name"
           {...register("name")}
           className="mt-2"
+          autoComplete="name"
           aria-invalid={!!errors.name}
         />
         {errors.name && (
@@ -86,6 +140,7 @@ export function ViewingForm({
           type="email"
           {...register("email")}
           className="mt-2"
+          autoComplete="email"
           aria-invalid={!!errors.email}
         />
         {errors.email && (
@@ -102,6 +157,7 @@ export function ViewingForm({
             type="tel"
             {...register("phone")}
             className="mt-2"
+            autoComplete="tel"
             aria-invalid={!!errors.phone}
           />
           {errors.phone && (
@@ -144,21 +200,28 @@ export function ViewingForm({
           {...register("consent")}
           className="accent-primary mt-0.5 size-4"
         />
-        <span>
-          I agree to be contacted about this fictional demonstration request.
-        </span>
+        <span>I agree to be contacted about this viewing request.</span>
       </label>
       {errors.consent && (
         <p className="text-destructive -mt-3 text-sm">
           {errors.consent.message}
         </p>
       )}
+      {submissionError && (
+        <p
+          className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-3 text-sm"
+          role="alert"
+        >
+          {submissionError}
+        </p>
+      )}
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Saving request…" : "Request a viewing"}
       </Button>
       <p className="text-muted-foreground text-xs">
-        Demo only. No message is sent and no personal information leaves this
-        browser.
+        {configured
+          ? "Your request is stored privately and is only visible in your account."
+          : "Demo mode. No message is sent and no personal information leaves this browser."}
       </p>
     </form>
   );

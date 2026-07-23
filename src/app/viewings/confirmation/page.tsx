@@ -12,9 +12,11 @@ export const metadata: Metadata = {
 export default async function ViewingConfirmationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ property?: string }>;
+  searchParams: Promise<{ property?: string; mode?: string }>;
 }) {
-  const property = getProperty((await searchParams).property ?? "");
+  const params = await searchParams;
+  const property = getProperty(params.property ?? "");
+  const demoMode = params.mode === "demo";
   return (
     <section className="container-haven grid min-h-[65vh] place-items-center py-20 text-center">
       <div className="max-w-xl">
@@ -23,17 +25,23 @@ export default async function ViewingConfirmationPage({
         <h1 className="mt-3 text-5xl">Your viewing request is in the diary.</h1>
         <p className="text-muted-foreground mt-6 text-lg leading-8">
           {property
-            ? `Your request for ${property.title} has been stored in this browser.`
-            : "Your request has been stored in this browser."}{" "}
-          No real message was sent.
+            ? `Your request for ${property.title} has been saved.`
+            : "Your request has been saved."}{" "}
+          {demoMode
+            ? "Demo mode is active, so no real message was sent."
+            : "You can review the request from your private account."}
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button asChild>
-            <Link href="/account/viewings">View demo appointments</Link>
+            <Link href={demoMode ? "/properties" : "/account/viewings"}>
+              {demoMode ? "Continue exploring" : "View appointments"}
+            </Link>
           </Button>
-          <Button variant="outline" asChild>
-            <Link href="/properties">Continue exploring</Link>
-          </Button>
+          {!demoMode && (
+            <Button variant="outline" asChild>
+              <Link href="/properties">Continue exploring</Link>
+            </Button>
+          )}
         </div>
       </div>
     </section>
