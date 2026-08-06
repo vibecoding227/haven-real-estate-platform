@@ -38,6 +38,11 @@ export default async function SignInPage({
               You have been signed out.
             </p>
           )}
+          {params.message === "password-updated" && (
+            <p className="mt-5 rounded-md border p-3 text-sm" role="status">
+              Your password was updated. Sign in with your new password.
+            </p>
+          )}
           {params.error === "confirmation" && (
             <p
               className="border-destructive/30 bg-destructive/5 text-destructive mt-5 rounded-md border p-3 text-sm"

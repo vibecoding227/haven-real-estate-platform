@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import {
   requestPasswordResetAction,
@@ -28,24 +29,48 @@ function SubmitButton({ mode }: { mode: "request" | "update" }) {
   );
 }
 
+function PasswordUpdateSuccess({ message }: { message: string }) {
+  const router = useRouter();
+
+  useEffect(() => {
+    const redirectTimer = window.setTimeout(
+      () => router.replace("/sign-in?message=password-updated"),
+      1800,
+    );
+    return () => window.clearTimeout(redirectTimer);
+  }, [router]);
+
+  return (
+    <div className="text-center" role="status" aria-live="polite">
+      <CheckCircle2 className="text-primary mx-auto size-11" />
+      <h2 className="mt-5 text-3xl">Password updated.</h2>
+      <p className="text-muted-foreground mt-3 leading-7">{message}</p>
+      <Button className="mt-7" asChild>
+        <Link href="/sign-in?message=password-updated">
+          Continue to sign in
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 export function PasswordForm({ mode }: { mode: "request" | "update" }) {
   const [state, formAction] = useActionState(
     mode === "request" ? requestPasswordResetAction : updatePasswordAction,
     initialActionState,
   );
 
+  if (state.status === "success" && mode === "update")
+    return <PasswordUpdateSuccess message={state.message} />;
+
   if (state.status === "success")
     return (
       <div className="text-center" role="status" aria-live="polite">
         <CheckCircle2 className="text-primary mx-auto size-11" />
-        <h2 className="mt-5 text-3xl">
-          {mode === "request" ? "Check your inbox." : "Password updated."}
-        </h2>
+        <h2 className="mt-5 text-3xl">Check your inbox.</h2>
         <p className="text-muted-foreground mt-3 leading-7">{state.message}</p>
         <Button className="mt-7" asChild>
-          <Link href={mode === "request" ? "/sign-in" : "/account"}>
-            {mode === "request" ? "Return to sign in" : "Open your account"}
-          </Link>
+          <Link href="/sign-in">Return to sign in</Link>
         </Button>
       </div>
     );
@@ -63,9 +88,12 @@ export function PasswordForm({ mode }: { mode: "request" | "update" }) {
             autoComplete="email"
             required
             aria-invalid={!!state.fieldErrors?.email}
+            aria-describedby={
+              state.fieldErrors?.email ? "reset-email-error" : undefined
+            }
           />
           {state.fieldErrors?.email?.[0] && (
-            <p className="text-destructive mt-1 text-sm">
+            <p id="reset-email-error" className="text-destructive mt-1 text-sm">
               {state.fieldErrors.email[0]}
             </p>
           )}
@@ -83,9 +111,15 @@ export function PasswordForm({ mode }: { mode: "request" | "update" }) {
               minLength={8}
               required
               aria-invalid={!!state.fieldErrors?.password}
+              aria-describedby={
+                state.fieldErrors?.password ? "new-password-error" : undefined
+              }
             />
             {state.fieldErrors?.password?.[0] && (
-              <p className="text-destructive mt-1 text-sm">
+              <p
+                id="new-password-error"
+                className="text-destructive mt-1 text-sm"
+              >
                 {state.fieldErrors.password[0]}
               </p>
             )}
@@ -101,9 +135,17 @@ export function PasswordForm({ mode }: { mode: "request" | "update" }) {
               minLength={8}
               required
               aria-invalid={!!state.fieldErrors?.confirmPassword}
+              aria-describedby={
+                state.fieldErrors?.confirmPassword
+                  ? "new-password-confirm-error"
+                  : undefined
+              }
             />
             {state.fieldErrors?.confirmPassword?.[0] && (
-              <p className="text-destructive mt-1 text-sm">
+              <p
+                id="new-password-confirm-error"
+                className="text-destructive mt-1 text-sm"
+              >
                 {state.fieldErrors.confirmPassword[0]}
               </p>
             )}

@@ -126,6 +126,9 @@ In **Authentication → URL Configuration** configure:
 - Redirect URL: `https://haven-real-estate-platform.vercel.app/auth/confirm`
 - Local redirect URL: `http://localhost:3000/auth/confirm`
 
+Password-recovery emails return through `/auth/confirm`, where Haven exchanges
+the short-lived PKCE code before safely continuing to `/update-password`.
+
 Add a narrowly scoped Vercel preview wildcard only if preview-deployment email
 flows need to be tested.
 

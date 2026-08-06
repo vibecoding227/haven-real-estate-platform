@@ -29,3 +29,20 @@ test("registration and password recovery expose accessible validation", async ({
     page.getByRole("alert").filter({ hasText: "Enter a valid email address." }),
   ).toBeVisible();
 });
+
+test("an invalid recovery session has a clear restart path", async ({
+  page,
+}) => {
+  await page.goto("/update-password?error=invalid-or-expired");
+  await expect(
+    page.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "This password-reset link is invalid or has expired.",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Request a new password-reset link" }),
+  ).toHaveAttribute("href", "/forgot-password");
+});

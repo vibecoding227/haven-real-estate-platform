@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   emailSchema,
@@ -9,6 +9,12 @@ import {
   signInSchema,
   type ActionState,
 } from "@/lib/auth-validation";
+import {
+  getAuthOrigin,
+  passwordRecoveryCallbackUrl,
+  safeRedirectPath,
+} from "@/lib/auth-redirect";
+import { isValidRecoverySession, RECOVERY_COOKIE } from "@/lib/auth-recovery";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,23 +22,13 @@ function formValues(formData: FormData) {
   return Object.fromEntries(formData.entries());
 }
 
-function safeNext(value: FormDataEntryValue | null) {
-  if (
-    typeof value !== "string" ||
-    !value.startsWith("/") ||
-    value.startsWith("//")
-  )
-    return "/account";
-  return value;
-}
-
 async function requestOrigin() {
   const requestHeaders = await headers();
-  return (
-    requestHeaders.get("origin") ??
-    requestHeaders.get("x-forwarded-host")?.replace(/^/, "https://") ??
-    "http://localhost:3000"
-  );
+  return getAuthOrigin({
+    requestOrigin: requestHeaders.get("origin"),
+    forwardedHost: requestHeaders.get("x-forwarded-host"),
+    host: requestHeaders.get("host"),
+  });
 }
 
 function configurationState(): ActionState {
@@ -64,7 +60,8 @@ export async function signInAction(
       message: "The email or password was not recognised.",
     };
 
-  redirect(safeNext(formData.get("next")));
+  const next = formData.get("next");
+  redirect(safeRedirectPath(typeof next === "string" ? next : null));
 }
 
 export async function registerAction(
@@ -121,7 +118,7 @@ export async function requestPasswordResetAction(
   const supabase = await createClient();
   const origin = await requestOrigin();
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/auth/confirm?next=/update-password`,
+    redirectTo: passwordRecoveryCallbackUrl(origin),
   });
 
   return {
@@ -145,9 +142,15 @@ export async function updatePasswordAction(
   if (!isSupabaseConfigured()) return configurationState();
 
   const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const claims = claimsData?.claims;
-  if (!claims?.sub)
+  const cookieStore = await cookies();
+  const { data, error: sessionError } = await supabase.auth.getUser();
+  if (
+    sessionError ||
+    !isValidRecoverySession(
+      cookieStore.get(RECOVERY_COOKIE)?.value,
+      data.user?.id,
+    )
+  )
     return {
       status: "error",
       message: "This password-reset link has expired. Request a new one.",
@@ -158,10 +161,12 @@ export async function updatePasswordAction(
   });
   if (error) return { status: "error", message: error.message };
 
+  await supabase.auth.signOut({ scope: "local" });
+  cookieStore.delete(RECOVERY_COOKIE);
+
   return {
     status: "success",
-    message:
-      "Your password has been updated. You can continue to your account.",
+    message: "Your password has been updated. Redirecting you to sign in.",
   };
 }
 
